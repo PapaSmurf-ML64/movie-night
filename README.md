@@ -34,7 +34,7 @@ The bot needs the **Change Nickname** permission for the watching nickname. The 
 5. Invite the bot with the link printed at startup, then configure each server in Discord:
    `/setchannel`, `/setvoicechannel`, `/setadminrole`, `/setarchivethread`, `/seteventtime` (e.g. `Saturday 8pm`).
 
-Slash commands are registered globally at startup. `npm run refresh-commands` re-registers them without starting the bot.
+Slash commands are registered globally at startup. `npm run refresh-commands` re-registers them without starting the bot and removes leftover per-server copies (which appear as duplicates).
 
 ## Commands
 | Command | Who | Purpose |

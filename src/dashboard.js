@@ -39,20 +39,34 @@ app.set('trust proxy', 'loopback');
 app.use(express.static(path.join(__dirname, '../public'), { maxAge: '1h' }));
 
 // ---- Playback webhooks (no session/CSRF: authenticated by the per-guild secret in the URL) ----
-async function webhookGuild(req, res, enabledKey) {
+async function webhookGuild(req, res, source) {
   const { guildId, token } = req.params;
   if (!/^\d{5,25}$/.test(guildId)) { res.status(404).end(); return null; }
   const config = await integrationStore.getIntegrations(guildId);
-  if (!integrationStore.tokenMatches(config, token)) { res.status(404).end(); return null; }
-  if (!config[enabledKey]) { res.status(409).send('This webhook is disabled in the dashboard.'); return null; }
+  if (!integrationStore.tokenMatches(config, token)) {
+    logDashboard(`Webhook ${source} rejected for guild ${guildId}: invalid token`);
+    res.status(404).end();
+    return null;
+  }
+  if (!config[`${source}Webhooks`]) {
+    logDashboard(`Webhook ${source} rejected for guild ${guildId}: disabled`);
+    res.status(409).send('This webhook is disabled in the dashboard.');
+    return null;
+  }
   return config;
 }
 
-async function applyPlaybackEvent(guildId, event, res) {
-  if (!event) return res.status(204).end();
+async function applyPlaybackEvent(guildId, source, event, res) {
+  if (!event) {
+    logDashboard(`Webhook ${source} skipped for guild ${guildId}: payload did not match a supported movie playback event`);
+    return res.status(204).end();
+  }
   try {
     const result = await playback.handlePlaybackEvent(guildId, event);
     if (result.handled) logDashboard(`Webhook ${event.source} ${event.action} for guild ${guildId}: ${result.action} ${result.movie}`);
+    else if (['play', 'resume', 'watched'].includes(event.action)) {
+      logDashboard(`Webhook ${event.source} ${event.action} for guild ${guildId} skipped: ${result.reason}`);
+    }
     res.status(200).json(result);
   } catch (e) {
     logDashboard(`Webhook ${event.source} failed for guild ${guildId}: ${e.message}`);
@@ -62,7 +76,7 @@ async function applyPlaybackEvent(guildId, event, res) {
 
 // Plex sends multipart/form-data with a JSON "payload" field (plus an optional thumbnail we ignore)
 app.post('/webhooks/plex/:guildId/:token', async (req, res) => {
-  const config = await webhookGuild(req, res, 'plexWebhooks');
+  const config = await webhookGuild(req, res, 'plex');
   if (!config) return req.resume();
   let payload = null;
   try {
@@ -70,17 +84,23 @@ app.post('/webhooks/plex/:guildId/:token', async (req, res) => {
     bb.on('field', (name, value) => { if (name === 'payload') payload = value; });
     bb.on('file', (name, stream) => stream.resume());
     await new Promise((resolve, reject) => { bb.on('close', resolve); bb.on('error', reject); req.pipe(bb); });
+    if (payload === null) throw new Error('Missing payload field');
     payload = JSON.parse(payload);
   } catch {
+    logDashboard(`Webhook plex rejected for guild ${req.params.guildId}: bad multipart payload`);
     return res.status(400).send('Bad Plex payload');
   }
-  applyPlaybackEvent(req.params.guildId, playback.fromPlexPayload(payload, config.plex.machineId), res);
+  await applyPlaybackEvent(req.params.guildId, 'plex', playback.fromPlexPayload(payload, config.plex.machineId), res);
 });
 
 app.post('/webhooks/tautulli/:guildId/:token', express.json({ limit: '64kb' }), async (req, res) => {
-  const config = await webhookGuild(req, res, 'tautulliWebhooks');
+  const config = await webhookGuild(req, res, 'tautulli');
   if (!config) return;
-  applyPlaybackEvent(req.params.guildId, playback.fromTautulliPayload(req.body), res);
+  await applyPlaybackEvent(req.params.guildId, 'tautulli', playback.fromTautulliPayload(req.body), res);
+}, (err, req, res, next) => {
+  if (!err.status || err.status >= 500) return next(err);
+  logDashboard(`Webhook tautulli rejected: invalid JSON request (HTTP ${err.status})`);
+  res.status(err.status).send('Bad Tautulli payload');
 });
 
 app.use(express.urlencoded({ extended: true }));

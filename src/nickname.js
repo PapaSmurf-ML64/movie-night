@@ -12,8 +12,11 @@ function watchingNick(title) {
   return PREFIX + (title.length > room ? title.slice(0, room - 1) + '…' : title);
 }
 
-async function setNick(guild, nick) {
-  const me = guild.members.me || await guild.members.fetchMe();
+function fetchBotMember(guild) {
+  return guild.members.fetch({ user: guild.client.user.id, force: true });
+}
+
+async function setNick(me, nick) {
   if (me.nickname === nick) return;
   await me.setNickname(nick, 'Movie night');
 }
@@ -22,14 +25,12 @@ async function setNick(guild, nick) {
 async function setWatching(guild, movie) {
   try {
     const config = getGuildConfig(guild.id);
-    if (!config.watchingNickActive) {
-      const me = guild.members.me || await guild.members.fetchMe();
-      setGuildConfig(guild.id, { watchingNickActive: true, savedNickname: me.nickname || null });
-    }
-    setGuildConfig(guild.id, { watchingMovieId: movie.id });
-    await setNick(guild, watchingNick(movie.title));
+    const me = await fetchBotMember(guild);
+    const savedNickname = config.watchingNickActive ? config.savedNickname : me.nickname;
+    await setNick(me, watchingNick(movie.title));
+    setGuildConfig(guild.id, { watchingNickActive: true, savedNickname: savedNickname ?? null, watchingMovieId: movie.id });
   } catch (e) {
-    logBot(`Couldn't set watching nickname in guild ${guild.id} (needs "Change Nickname" permission): ${e.message}`);
+    logBot(`Couldn't set watching nickname in guild ${guild.id}: ${e.message}`);
   }
 }
 
@@ -37,9 +38,9 @@ async function setWatching(guild, movie) {
 async function clearWatching(guild) {
   const config = getGuildConfig(guild.id);
   if (!config.watchingNickActive) return;
-  setGuildConfig(guild.id, { watchingNickActive: false, savedNickname: null, watchingMovieId: null });
   try {
-    await setNick(guild, config.savedNickname || null);
+    await setNick(await fetchBotMember(guild), config.savedNickname ?? null);
+    setGuildConfig(guild.id, { watchingNickActive: false, savedNickname: null, watchingMovieId: null });
   } catch (e) {
     logBot(`Couldn't restore nickname in guild ${guild.id}: ${e.message}`);
   }
