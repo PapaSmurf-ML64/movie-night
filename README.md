@@ -70,7 +70,7 @@ All of these are ignored by git:
 - `movie-schedule.db`: SQLite database holding schedules, archives, RSVPs, attendance, votes and encrypted integration settings.
 - `guild-config.json`: per-server settings.
 - `.sessions/`: dashboard sessions.
-- `*.log`: rotating bot logs.
+- `logs/`: bot and dashboard logs, rotated daily with 14 days kept (the `*.log.txt` files track rotated logs; leave them in place).
 
 ## License
 GNU General Public License v3.0. See [LICENSE](LICENSE).

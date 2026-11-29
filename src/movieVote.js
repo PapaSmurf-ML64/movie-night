@@ -7,6 +7,7 @@ const tmdb = require('./tmdb');
 const store = require('./integrations/store');
 const { listPlexMovies } = require('./integrations/plex');
 const { logBot } = require('./logger');
+const { deleteAfter, ANNOUNCEMENT_DELETE_MS } = require('./util');
 
 db.serialize(() => {
   db.run(`CREATE TABLE IF NOT EXISTS movie_votes (
@@ -202,9 +203,10 @@ async function closeDueVotes(guild, roleMention) {
       const channel = await guild.channels.fetch(vote.channel_id);
       if (vote.message_id) {
         const msg = await channel.messages.fetch(vote.message_id).catch(() => null);
-        if (msg) await msg.edit(voteMessage(vote, counts, true, winnerIdx));
+        // Keep the closed vote (with 🏆) visible for an hour, like other announcements
+        if (msg) deleteAfter(await msg.edit(voteMessage(vote, counts, true, winnerIdx)), ANNOUNCEMENT_DELETE_MS);
       }
-      await channel.send(`${roleMention} The votes are in! Tonight's movie is **${winner.title}**${winner.year ? ` (${winner.year})` : ''}. ${how}`.trim());
+      deleteAfter(await channel.send(`${roleMention} The votes are in! Tonight's movie is **${winner.title}**${winner.year ? ` (${winner.year})` : ''}. ${how}`.trim()), ANNOUNCEMENT_DELETE_MS);
     } catch (e) {
       logBot(`Failed to announce vote result for guild ${guild.id}: ${e.message}`);
     }

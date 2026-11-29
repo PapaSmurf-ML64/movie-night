@@ -12,13 +12,11 @@ const { joinConfiguredVoiceChannel } = require('./voice');
 const { logBot } = require('./logger');
 const { getGuildConfig, setGuildConfig } = require('./guildConfig');
 const { resolveArchiveThread } = require('./archiveThread');
-const { getEventSettings, eventStart, todayStr, dayOfWeek } = require('./util');
+const { getEventSettings, eventStart, todayStr, dayOfWeek, deleteAfter, ANNOUNCEMENT_DELETE_MS } = require('./util');
 const { startVote, closeDueVotes } = require('./movieVote');
 const { getIntegrations } = require('./integrations/store');
 const { initPlayback } = require('./integrations/playback');
 const { clearWatchingIfArchived } = require('./nickname');
-
-const PING_DELETE_MS = 60 * 60 * 1000;
 
 const client = new Client({
   intents: [
@@ -117,7 +115,7 @@ async function sendPreEventPing(guild, guildConfig, date, movies) {
       content: `${roleMention} Movie night is starting in 5 minutes and on the schedule for tonight is:`,
       embeds: await buildMovieEmbeds(movies),
     });
-  setTimeout(() => { sentMsg.delete().catch(() => {}); }, PING_DELETE_MS);
+  deleteAfter(sentMsg, ANNOUNCEMENT_DELETE_MS);
   logBot(`Sent 5-min pre-event ping for event date ${date} in channel ${channel.id}`);
   return true;
 }

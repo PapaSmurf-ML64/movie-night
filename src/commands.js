@@ -2,7 +2,7 @@
 const schedule = require('./schedule');
 const tmdb = require('./tmdb');
 const { postOrUpdateSchedule, saveScheduleMessageId } = require('./scheduleEmbed');
-const { autoDelete, getEventSettings, nextEventDate, parseEventTime, formatEventTime, validateEventDate, formatMonthDay } = require('./util');
+const { autoDelete, deleteAfter, ANNOUNCEMENT_DELETE_MS, getEventSettings, nextEventDate, parseEventTime, formatEventTime, validateEventDate, formatMonthDay } = require('./util');
 const { joinConfiguredVoiceChannel, leaveVoiceChannel } = require('./voice');
 const { clearWatching } = require('./nickname');
 const { handleVoteButton, BUTTON_PREFIX: VOTE_BUTTON_PREFIX } = require('./movieVote');
@@ -14,7 +14,6 @@ const { nextFreeEventDate } = require('./scheduleUtils');
 const { afterMovieAdded } = require('./integrations');
 const { linkPlexUser, unlinkPlexUser } = require('./integrations/playback');
 
-const PING_DELETE_MS = 60 * 60 * 1000;
 const SESSION_TTL_MS = 15 * 60 * 1000;
 const VOICE_CHANNEL_TYPE = 2;
 
@@ -74,7 +73,7 @@ async function sendMovieNightPing(channel, movies) {
       content: `Hello ${roleMention}! Movie night is starting in 5 minutes and on the schedule for tonight is:`,
       embeds: await tmdb.buildMovieEmbeds(movies),
     });
-  setTimeout(() => { sentMsg.delete().catch(() => {}); }, PING_DELETE_MS);
+  deleteAfter(sentMsg, ANNOUNCEMENT_DELETE_MS);
 }
 
 // Reply helper for ephemeral-ish replies that clean themselves up

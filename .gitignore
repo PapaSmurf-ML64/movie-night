@@ -14,8 +14,9 @@ guild-config.json
 *.db-shm
 .sessions/
 
-# Logs (bot.log rotates to YYYYMMDD-HHMM-NN-bot.log)
+# Logs (bot.log/dashboard.log rotate daily to YYYYMMDD-HHMM-NN-*.log; *.log.txt tracks rotated files)
 *.log
+*.log.txt
 logs/
 nohup.out
 npm-debug.log*

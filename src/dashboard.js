@@ -292,9 +292,10 @@ function syncSchedule(guildId) {
   refreshScheduleMessage(guildId).catch(e => logDashboard(`Failed to refresh schedule message for ${guildId}: ${e.message}`));
 }
 
+const { LOG_DIR } = require('./logger');
 const logStream = rfs.createStream('dashboard.log', {
   interval: '1d', // rotate daily
-  path: path.join(__dirname, '..'),
+  path: LOG_DIR,
   maxFiles: 14
 });
 function logDashboard(msg) {

@@ -1,11 +1,18 @@
 // Utility functions
 const { DateTime } = require('luxon');
+// Auto-delete standards: command replies after 30s; pings/announcements in the schedule channel after 1h.
+// (Archive thread posts and the schedule message itself are permanent.)
+const ANNOUNCEMENT_DELETE_MS = 60 * 60 * 1000;
+
+function deleteAfter(msg, ms) {
+  if (msg?.delete) setTimeout(() => { msg.delete().catch(() => {}); }, ms);
+  return msg;
+}
+
 function autoDelete(msg, scheduleMessageId) {
   if (!msg) return;
   if (msg.id && scheduleMessageId && msg.id === scheduleMessageId) return;
-  setTimeout(() => {
-    msg.delete().catch(() => {});
-  }, 30 * 1000); // 30 seconds
+  deleteAfter(msg, 30 * 1000);
 }
 
 // ---- Date helpers ----
@@ -101,6 +108,8 @@ function eventUnixTimestamp(s, settings) {
 
 module.exports = {
   autoDelete,
+  deleteAfter,
+  ANNOUNCEMENT_DELETE_MS,
   parseEventTime,
   formatEventTime,
   getEventSettings,

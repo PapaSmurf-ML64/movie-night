@@ -5,7 +5,7 @@ const { DateTime } = require('luxon');
 const schedule = require('../schedule');
 const { db, run, all } = require('../schedule');
 const { addAttendance } = require('../roles');
-const { getEventSettings, eventStart } = require('../util');
+const { getEventSettings, eventStart, deleteAfter, ANNOUNCEMENT_DELETE_MS } = require('../util');
 const { getGuildConfig } = require('../guildConfig');
 const { resolveArchiveThread } = require('../archiveThread');
 const { logBot } = require('../logger');
@@ -65,7 +65,7 @@ async function postToScheduleChannel(guildId, content) {
   const guild = hooks.client?.guilds.cache.get(guildId);
   if (!guild) return;
   const channel = await hooks.findScheduleChannel(guild, getGuildConfig(guildId));
-  if (channel) await channel.send(content);
+  if (channel) deleteAfter(await channel.send(content), ANNOUNCEMENT_DELETE_MS);
 }
 
 async function archiveWatched(guildId, date, movie) {
